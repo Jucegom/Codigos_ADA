@@ -1,0 +1,193 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tabularx,graphicx,xcolor,listings,geometry,fancyhdr}
+\geometry{top=2.15cm,bottom=2.1cm,left=2.3cm,right=2.3cm}
+\definecolor{navy}{HTML}{17354A}
+\definecolor{soft}{HTML}{F4F6F8}
+\definecolor{codegreen}{HTML}{356B4B}
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,keywordstyle=\color{navy}\bfseries,commentstyle=\color{codegreen},backgroundcolor=\color{soft},numbers=left,numberstyle=\tiny\color{gray},numbersep=9pt,xleftmargin=13pt,frame=none,breaklines=true,showstringspaces=false,columns=fullflexible,aboveskip=5pt,belowskip=5pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Análisis y Diseño de Algoritmos}\fancyhead[R]{\small Práctica 5}\fancyfoot[C]{\thepage}\setlength{\headheight}{15pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+
+\begin{document}
+\begin{titlepage}
+\centering\vspace*{2.3cm}
+{\Large\scshape Análisis y Diseño de Algoritmos\par}
+\vspace{2.1cm}\textcolor{navy}{\rule{\linewidth}{1.2pt}}\par\vspace{0.5cm}
+{\Huge\bfseries Práctica 5\par}\vspace{0.35cm}
+{\LARGE Recursividad y programación dinámica\par}\vspace{0.45cm}
+\textcolor{navy}{\rule{\linewidth}{1.2pt}}\par
+\vspace{2cm}
+{\large\textbf{Alumno:}\par González Miranda Julio César\par}
+\vspace{0.9cm}{\large\textbf{Materia:}\par Análisis y Diseño de algoritmos\par}
+\vfill {\large Diciembre de 2026\par}
+\end{titlepage}
+\section{Introducción y metodología}
+El propósito de esta práctica es resolver cuatro problemas clásicos de optimización mediante recursividad ingenua, memoización y tabulación. Se implementaron doce algoritmos en Python y se compararon tanto sus resultados como el tiempo empleado para obtenerlos. Las tres versiones de cada problema utilizan la misma relación de recurrencia o una formulación equivalente.
+\subsection*{Estrategias de solución}
+\begin{itemize}
+\item \textbf{Recursividad ingenua:} descompone el problema en subproblemas sin almacenar resultados. Puede repetir numerosas veces un mismo estado.
+\item \textbf{Memoización (top-down):} conserva el resultado de cada estado visitado usando \texttt{lru\_cache}. Únicamente resuelve los estados alcanzados desde la consulta inicial.
+\item \textbf{Tabulación (bottom-up):} calcula los estados en orden de dependencia y guarda sus resultados en una tabla. No requiere llamadas recursivas.
+\end{itemize}
+\subsection*{Alcance y convenciones}
+La mochila se considera de tipo 0/1: los pesos son enteros positivos, los valores no negativos y cada objeto se usa como máximo una vez. El cambio consiste en minimizar la cantidad de monedas de denominaciones enteras positivas, con disponibilidad ilimitada; se devuelve $-1$ cuando no existe solución. LCSq permite saltar caracteres conservando su orden; LCS exige caracteres consecutivos. Ambas funciones devuelven la longitud óptima. En los ejemplos se muestra también una solución que alcanza ese valor.
+\subsection*{Diseño experimental con apoyo de IA}
+Se definieron 20 casos fijos para comprobar casos normales, límites, empates, entradas vacías, soluciones imposibles y situaciones donde una estrategia voraz falla. Adicionalmente se generaron 100 casos pseudoaleatorios por problema con semilla 2026. Se verificaron las tres versiones frente a un oráculo independiente: enumeración de subconjuntos (mochila), búsqueda en amplitud (cambio), enumeración de subsecuencias (LCSq) y enumeración de subcadenas (LCS).
+
+Para medir eficiencia se empleó Python 3.13.5 sobre Linux x86-64 y \texttt{perf\_counter\_ns}. Cada medición es la mediana de cinco ejecuciones, después de un calentamiento; las cachés se crean nuevamente en cada llamada. La generación de datos y la verificación no forman parte del intervalo medido. Se incluyen la creación de tablas y cachés. Los tiempos están expresados en milisegundos y corresponden a ejecuciones reales en este entorno; pueden variar en otro equipo.
+\subsection*{Dependencias comunes del código}
+\begin{lstlisting}
+from functools import lru_cache
+from math import inf
+\end{lstlisting}
+\newpage
+\section{Problema de la mochila 0/1}
+Sean $p_i$ y $v_i$ el peso y valor del objeto $i$, $n$ el número de objetos y $W$ la capacidad. Se busca maximizar $\sum_{i=1}^n v_ix_i$ sujeto a $\sum_{i=1}^n p_ix_i\le W$, con $x_i\in\{0,1\}$.
+
+Sea $M(i,c)$ el valor máximo con los primeros $i$ objetos y capacidad $c$.
+\[
+M(i,c)=\begin{cases}
+0 & i=0,\\
+M(i-1,c) & p_i>c,\\
+\max\{M(i-1,c),v_i+M(i-1,c-p_i)\} & p_i\le c.
+\end{cases}
+\]
+La solución es $M(n,W)$. La recurrencia compara exhaustivamente incluir o excluir el objeto; cada alternativa conserva una solución óptima del subproblema correspondiente.
+
+\textbf{Ejemplo.} Pesos $(10,20,30)$, valores $(60,100,120)$ y $W=50$. Se eligen los objetos 2 y 3: peso $20+30=50$, valor $100+120=220$. Elegir primero la mejor razón valor/peso puede dar solo 160.
+\subsection*{Implementación en Python}
+\lstinputlisting{Mochila.py}
+\newpage
+\section{Problema del cambio de monedas}
+Dado un conjunto de denominaciones $D=\{d_1,\ldots,d_k\}$ y un monto entero $A\ge0$, se desea minimizar la cantidad de monedas cuya suma es exactamente $A$. Cada denominación puede utilizarse ilimitadamente.
+\[
+C(0)=0,\qquad C(a)=\min_{d\in D,\ d\le a}\{1+C(a-d)\}.
+\]
+El mínimo de un conjunto vacío es $\infty$, que se representa externamente como $-1$. Toda solución válida tiene una última moneda; se examinan todas sus posibles denominaciones y se elige el menor número de monedas.
+
+\textbf{Ejemplo.} Para $D=\{1,3,4\}$ y $A=6$, tomar primero 4 produce $4+1+1$ (3 monedas), mientras que el óptimo es $3+3$ (2 monedas). No existe una moneda de valor 6, por lo que una solución con una sola moneda es imposible.
+\subsection*{Implementación en Python}
+\lstinputlisting{Cambio.py}
+\newpage
+\section{Subsecuencia común más larga (LCSq)}
+Sean $X$ e $Y$ dos cadenas de longitudes $m$ y $n$. Una subsecuencia conserva el orden relativo de los caracteres, aunque estos no tengan que ser consecutivos. Definimos $Q(i,j)$ como la longitud óptima para los prefijos de longitudes $i,j$.
+\[
+Q(i,j)=\begin{cases}
+0 & i=0\text{ o }j=0,\\
+1+Q(i-1,j-1)&X_i=Y_j,\\
+\max\{Q(i-1,j),Q(i,j-1)\}&X_i\ne Y_j.
+\end{cases}
+\]
+Si los caracteres finales coinciden, existe una subsecuencia óptima que los utiliza. Si no coinciden, al menos uno debe descartarse. Por ello se obtiene el óptimo mediante $Q(m,n)$.
+
+\textbf{Ejemplo.} $X=\texttt{ABCBDAB}$, $Y=\texttt{BDCABA}$. Una subsecuencia común óptima es \texttt{BCBA}, de longitud 4. El valor se comprueba mediante la recurrencia y enumeración independiente de subsecuencias.
+\subsection*{Implementación en Python}
+\lstinputlisting{LCSq.py}
+\newpage
+\section{Subcadena común más larga (LCS)}
+Una subcadena exige posiciones consecutivas en ambas cadenas. Sea $S(i,j)$ la longitud del sufijo común que termina en las posiciones $i$ y $j$.
+\[
+S(i,j)=\begin{cases}1+S(i-1,j-1)& i,j>0,\ X_i=Y_j,\\0&\text{en otro caso.}\end{cases}
+\]
+La respuesta es $\max_{i,j}S(i,j)$. Para las versiones recursivas se define también
+\[F(i,j)=\max\{S(i,j),F(i-1,j),F(i,j-1)\},\]
+con $F(i,0)=F(0,j)=0$. Así se examinan todos los posibles pares de posiciones finales. La tabulación calcula directamente el máximo de los sufijos.
+
+\textbf{Ejemplo.} $X=\texttt{ABABC}$, $Y=\texttt{BABCA}$. La subcadena común \texttt{BABC} tiene longitud 4; ambas cadenas tienen longitud 5 y no son idénticas, por lo que no puede existir una subcadena común de longitud 5.
+\subsection*{Implementación en Python}
+\lstinputlisting{LCS.py}
+\newpage
+\section{Casos de prueba y validación de optimalidad}
+Las columnas de resultados contienen las salidas reales de cada implementación. Se compararon contra los valores esperados y los cuatro oráculos independientes. R: recursividad ingenua; M: memoización; T: tabulación.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXrrrr@{}}\toprule Caso & Entrada & Esp. & R & M & T\\\midrule
+\multicolumn{6}{l}{\textbf{Mochila: pesos, valores, capacidad}}\\
+M1 & $(10,20,30);(60,100,120);50$ &220&220&220&220\\
+M2 & $(2,3,4);(4,5,7);5$ &9&9&9&9\\
+M3 & $(5,6);(8,9);4$ &0&0&0&0\\
+M4 & $();();10$ &0&0&0&0\\
+M5 & $(2,2,3);(4,4,6);4$ &8&8&8&8\\\midrule
+\multicolumn{6}{l}{\textbf{Cambio: denominaciones, monto}}\\
+C1 & $(1,3,4);6$ &2&2&2&2\\
+C2 & $(1,5,10,25);30$ &2&2&2&2\\
+C3 & $(4,6);7$ &-1&-1&-1&-1\\
+C4 & $(2,5);0$ &0&0&0&0\\
+C5 & $(2,3);7$ &3&3&3&3\\\midrule
+\multicolumn{6}{l}{\textbf{LCSq: subsecuencia}}\\
+Q1 & ABCBDAB, BDCABA &4&4&4&4\\
+Q2 & ABCD, ACBD &3&3&3&3\\
+Q3 & ABC, XYZ &0&0&0&0\\
+Q4 & Cadena vacía, ABC &0&0&0&0\\
+Q5 & AAAA, AA &2&2&2&2\\\midrule
+\multicolumn{6}{l}{\textbf{LCS: subcadena}}\\
+S1 & ABABC, BABCA &4&4&4&4\\
+S2 & ABCD, ACBD &1&1&1&1\\
+S3 & ABC, XYZ &0&0&0&0\\
+S4 & Cadena vacía, ABC &0&0&0&0\\
+S5 & AAAA, AA &2&2&2&2\\\bottomrule
+\end{tabularx}
+\end{center}
+\textbf{Resultado:} 20 casos fijos y 400 casos pseudoaleatorios aprobados; equivalen a 1,260 comparaciones correctas de implementaciones contra su óptimo esperado. En Q2, \texttt{ABD} es una subsecuencia de longitud 3, pero en S2 no existe un par de caracteres consecutivos común, de modo que la longitud óptima es 1. Esto comprueba que los problemas no son equivalentes. Las pruebas apoyan la corrección; la justificación de optimalidad se fundamenta en las recurrencias de las secciones anteriores.
+\newpage
+\section{Resultados experimentales: mochila y cambio}
+\subsection*{Mochila}
+Se usaron $n$ objetos con pesos $1+(i\bmod 5)$, valores $1+(7i\bmod 23)$ para $i=0,\ldots,n-1$, y capacidad $W=2n$. El tamaño se refiere al número de objetos.
+\begin{center}\small\begin{tabular}{rrrrr}\toprule Tamaño & Óptimo & Ingenua (ms) & Memo (ms) & Tabla (ms)\\\midrule8 & 83 & 0.04478 & 0.05789 & 0.03430 \\
+12 & 118 & 0.58547 & 0.08121 & 0.05650 \\
+16 & 171 & 9.28806 & 0.12132 & 0.08499 \\
+20 & 213 & 149.38211 & 0.17497 & 0.12251 \\
+\bottomrule\end{tabular}\end{center}\begin{center}\includegraphics[width=.78\linewidth]{Mochila.pdf}\end{center}
+\subsection*{Cambio}
+Se emplearon denominaciones $\{1,3,4\}$ y se incrementó el monto objetivo $A$. El tamaño se refiere al monto, no al número de monedas disponibles.
+\begin{center}\small\begin{tabular}{rrrrr}\toprule Tamaño & Óptimo & Ingenua (ms) & Memo (ms) & Tabla (ms)\\\midrule8 & 2 & 0.03642 & 0.04576 & 0.01869 \\
+12 & 3 & 0.11599 & 0.05238 & 0.01828 \\
+16 & 4 & 0.65549 & 0.05737 & 0.01906 \\
+20 & 5 & 4.19885 & 0.05782 & 0.02053 \\
+\bottomrule\end{tabular}\end{center}\begin{center}\includegraphics[width=.78\linewidth]{Cambio.pdf}\end{center}
+\newpage
+\section{Resultados experimentales: cadenas}
+Para estudiar la ramificación adversa, se utilizaron $X=\texttt{A}^n$ e $Y=\texttt{B}^n$, es decir, cadenas sin caracteres comunes. El tamaño indicado es la longitud de cada cadena. Los casos con coincidencias se verificaron adicionalmente en la sección de validación.
+\subsection*{Subsecuencia común más larga}
+\begin{center}\small\begin{tabular}{rrrrr}\toprule Tamaño & Óptimo & Ingenua (ms) & Memo (ms) & Tabla (ms)\\\midrule4 & 0 & 0.01996 & 0.03894 & 0.01638 \\
+6 & 0 & 0.12866 & 0.04455 & 0.01977 \\
+8 & 0 & 1.69298 & 0.05363 & 0.02187 \\
+10 & 0 & 24.47084 & 0.06584 & 0.02727 \\
+\bottomrule\end{tabular}\end{center}\begin{center}\includegraphics[width=.78\linewidth]{LCSq.pdf}\end{center}
+\subsection*{Subcadena común más larga}
+\begin{center}\small\begin{tabular}{rrrrr}\toprule Tamaño & Óptimo & Ingenua (ms) & Memo (ms) & Tabla (ms)\\\midrule4 & 0 & 0.02244 & 0.04844 & 0.01483 \\
+6 & 0 & 0.17077 & 0.05393 & 0.01430 \\
+8 & 0 & 2.23598 & 0.06352 & 0.01729 \\
+10 & 0 & 31.80338 & 0.07929 & 0.01712 \\
+\bottomrule\end{tabular}\end{center}\begin{center}\includegraphics[width=.78\linewidth]{LCS.pdf}\end{center}
+\newpage
+\section{Análisis de complejidad y conclusiones}
+\small
+En la tabla se indican cotas superiores del tiempo y del espacio auxiliar de las implementaciones mostradas, sin contar las entradas. Para cambio, $k$ es el número de denominaciones y $h=\lfloor A/d_{\min}\rfloor$; se supone $k\ge2$ en la cota exponencial. Para cadenas se usan longitudes $m,n$ y $b=\min(m,n)$.
+\begin{center}\small
+\begin{tabular}{llll}\toprule Problema & Versión & Tiempo & Espacio auxiliar\\\midrule
+Mochila & Ingenua & $O(2^n)$ & $O(n)$\\
+ & Memoización & $O(nW+n)$ & $O(nW+n)$\\
+ & Tabulación & $O(nW+n)$ & $O(nW+n)$\\\midrule
+Cambio & Ingenua & $O(k^{h+1})$ & $O(h+1)$\\
+ & Memoización & $O(k(A+1))$ & $O(A+1)$\\
+ & Tabulación & $O(k(A+1))$ & $O(A+1)$\\\midrule
+LCSq & Ingenua & $O(2^{m+n})$ & $O(m+n)$\\
+ & Memoización & $O((m+1)(n+1))$ & $O((m+1)(n+1))$\\
+ & Tabulación & $O((m+1)(n+1))$ & $O((m+1)(n+1))$\\\midrule
+LCS & Ingenua & $O((b+1)2^{m+n})$ & $O(m+n)$\\
+ & Memoización & $O((m+1)(n+1))$ & $O((m+1)(n+1))$\\
+ & Tabulación & $O((m+1)(n+1))$ & $O((m+1)(n+1))$\\\bottomrule
+\end{tabular}
+\end{center}
+Las cotas para mochila y cambio son seudopolinomiales respecto al valor numérico de la capacidad o monto. En LCS ingenua, la cota incluye el costo de recalcular un sufijo común en cada estado; no implica que esa cota se alcance en toda entrada. La memoización añade el costo de la pila de llamadas, mientras que la tabulación evita ese límite y puede optimizarse con tablas de una o dos filas para mochila y cadenas.
+\subsection*{Interpretación de las mediciones}
+La recursividad ingenua aumenta rápidamente al incrementar el tamaño. En la mochila de 20 objetos tarda aproximadamente 149 ms, frente a 0.12 ms con tabulación. En LCSq con cadenas de longitud 10, la versión ingenua tarda alrededor de 24 ms frente a 0.027 ms de la tabulada. En las entradas pequeñas, la sobrecarga de crear una caché puede hacer que memoización no sea la opción más rápida. Estas observaciones son específicas de los casos y del entorno de prueba; no implican una ventaja universal de una técnica.
+\subsection*{Conclusión}
+Las tres versiones obtienen el mismo valor óptimo porque preservan las alternativas de la recurrencia. La diferencia principal es la cantidad de trabajo repetido. Para entradas grandes, la programación dinámica es preferible cuando el espacio de estados es manejable. La recursividad ingenua facilita comprender el problema y la memoización permite transformar directamente dicha formulación; la tabulación evita la profundidad de recursión y, en estas pruebas, produjo los mejores tiempos en cada grupo medido. No se ejecutaron entradas exponencialmente mayores ni se midió memoria de forma experimental, ya que el objetivo fue comparar eficiencia temporal y optimalidad.
+\subsection*{Referencias}
+Cormen, T. H., Leiserson, C. E., Rivest, R. L. y Stein, C. (2022). \textit{Introduction to Algorithms} (4.ª ed.). MIT Press. Capítulo 14, programación dinámica.\\
+Python Software Foundation. \textit{Python 3.13 documentation}, módulos \texttt{functools} y \texttt{time}.\\ \texttt{docs.python.org/3.13/}.
+\end{document}

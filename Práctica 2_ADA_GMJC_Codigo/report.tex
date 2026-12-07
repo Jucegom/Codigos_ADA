@@ -1,0 +1,153 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern,amsmath,booktabs,graphicx,xcolor,listings,geometry,microtype,hyperref}
+\geometry{margin=2.2cm}\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\definecolor{codegray}{RGB}{245,246,248}\definecolor{navy}{RGB}{26,49,76}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,backgroundcolor=\color{codegray},frame=single,rulecolor=\color{black!20},numbers=left,numberstyle=\tiny\color{gray},xleftmargin=1.3em,showstringspaces=false,keywordstyle=\color{navy}\bfseries,commentstyle=\color{gray},tabsize=4}
+\hypersetup{hidelinks}
+\begin{document}
+\begin{titlepage}\centering
+\vspace*{2.2cm}{\Large\textsc{Análisis y Diseño de algoritmos}}\par
+\vspace{2.5cm}\rule{0.83\linewidth}{0.7pt}\par\vspace{0.5cm}
+{\Huge\bfseries Práctica 2}\par\vspace{0.4cm}
+{\LARGE Algoritmos de ordenamiento}\par\vspace{0.5cm}\rule{0.83\linewidth}{0.7pt}\par
+\vspace{2.8cm}{\large\textbf{Alumno:} González Miranda Julio César}\par\vspace{0.6cm}
+{\large\textbf{Materia:} Análisis y Diseño de algoritmos}\par
+\vfill{\large Diciembre de 2026}\end{titlepage}
+\section{Objetivo y metodología}
+Implementar cinco algoritmos de ordenamiento ascendente en C++ y Python, comparar su tiempo de ejecución y su consumo de memoria para arreglos de números reales de diferentes longitudes. Se emplean implementaciones explícitas; no se invoca un ordenamiento de biblioteca en la región cronometrada.
+\subsection{Datos de entrada}
+Se generó un archivo binario de $10^8$ valores pseudoaleatorios de doble precisión (8 bytes cada uno), mediante un generador congruencial lineal de 64 bits con semilla 42. Cada tamaño es un prefijo del mismo archivo y ambos lenguajes leen exactamente los mismos números. Los valores pertenecen a $\{0,0.01,\ldots,100.00\}$, con $K=10001$ claves posibles. Esta restricción permite aplicar Counting Sort: $k=\operatorname{round}(100x)$, y se reconstruye $x=k/100$. No es un algoritmo de ordenamiento directo de reales arbitrarios.
+\subsection{Protocolo de medición}
+\begin{itemize}\setlength\itemsep{1pt}
+\item C++17, GCC 14.2.0 con optimización \texttt{-O3}; Python 3.13.5 con \texttt{array('d')}. Linux, procesador AMD EPYC 9V74 y límite de memoria del entorno de 4 GiB.
+\item Se ejecuta cada caso en un proceso separado. Se usan \texttt{steady\_clock} y \texttt{perf\_counter}, respectivamente; se excluyen generación, lectura y verificación. Las pruebas de lenguajes se realizaron en núcleos lógicos distintos, con posible contención de recursos compartidos.
+\item Memoria: \texttt{VmHWM} de \texttt{/proc/self/status}, antes y después del ordenamiento, en KiB; en tablas se presenta el máximo RSS total en MiB ($1\,\mathrm{MiB}=1024\,\mathrm{KiB}$). Incluye el intérprete y posibles picos de carga del archivo, no equivale a la memoria auxiliar exacta.
+\item Una ejecución completa por caso reportado. Se verifica que el resultado esté en orden no decreciente y, en pruebas unitarias de los cinco algoritmos, que conserve duplicados y valores, incluidos los extremos y el arreglo vacío.
+\item Límites: 12--20 s por proceso en el lote inicial (incluye carga y comprobación); reintentos seleccionados con 60 s. No se ejecutó $10^9$ debido a RAM insuficiente. Se reportan datos faltantes como tales; las proyecciones se separan de las mediciones.
+\end{itemize}
+\newpage
+\section{Algoritmos y complejidad}
+\textbf{Bubble Sort.} Compara pares adyacentes y los intercambia si están invertidos. Cada pasada desplaza el máximo restante al final. Se detiene anticipadamente si no hubo intercambios.
+\textbf{Merge Sort.} Divide el arreglo en corridas y fusiona pares ordenados en un buffer auxiliar. Se implementa de abajo hacia arriba, duplicando el ancho de cada corrida hasta abarcar $n$ elementos.
+\textbf{Tree Sort.} Inserta las claves en un árbol binario de búsqueda no balanceado; cada nodo contiene una frecuencia. Recorre el árbol en inorden para reconstruir el arreglo, incluyendo repeticiones.
+\textbf{Heap Sort.} Construye un montículo máximo y mueve repetidamente su raíz al final de la región no ordenada; después restaura la propiedad de montículo.
+\textbf{Counting Sort.} Cuenta las apariciones de las claves enteras escaladas y reconstruye el arreglo en orden creciente. No compara pares. El arreglo se modifica directamente, por lo que no requiere un buffer de salida de tamaño $n$.
+\begin{center}\small
+\begin{tabular}{lllll}\toprule
+Algoritmo & Mejor & Promedio & Peor & Auxiliar \\ \midrule
+Bubble & $\Theta(n)$ & $\Theta(n^2)$ & $\Theta(n^2)$ & $O(1)$ \\
+Merge & $\Theta(n\log n)$ & $\Theta(n\log n)$ & $\Theta(n\log n)$ & $\Theta(n)$ \\
+Tree & $\Theta(n)$ & $O(n\log(d+1))$ & $O(nd)$ & $O(d)$ \\
+Heap & $\Theta(n)$* & $O(n\log n)$ & $O(n\log n)$ & $O(1)$ \\
+Counting & $\Theta(n+K)$ & $\Theta(n+K)$ & $\Theta(n+K)$ & $\Theta(K)$ \\ \bottomrule
+\end{tabular}\end{center}
+$d$ es el número de claves distintas, $d\leq\min(n,K)$. En Tree Sort el promedio supone inserción aleatoria, y el peor caso corresponde a un árbol degenerado; sin claves repetidas se reduce a $O(n^2)$. *Con todos los valores iguales, el Heap Sort implementado detiene cada ajuste inmediatamente y alcanza tiempo lineal. Para claves distintas, la caracterización habitual es $\Theta(n\log n)$.
+\subsection{Memoria mínima del arreglo y de Merge Sort}
+\begin{center}\begin{tabular}{rrr}\toprule
+Longitud & Arreglo $8n$ (MiB) & Merge $16n$ (MiB) \\ \midrule
+100,000 & 0.76 & 1.53 \\
+1,000,000 & 7.63 & 15.26 \\
+10,000,000 & 76.29 & 152.59 \\
+100,000,000 & 762.94 & 1,525.88 \\
+1,000,000,000 & 7,629.39 & 15,258.79 \\ \bottomrule\end{tabular}\end{center}
+Estas cifras son teóricas y no incluyen proceso, estructuras adicionales ni carga. Counting Sort necesita adicionalmente aproximadamente 78.13 KiB para $10001$ contadores de 8 bytes.
+\newpage\section{Resultados experimentales: C++}
+\subsection{Tiempo de ordenamiento (segundos)}
+\begin{center}\small\begin{tabular}{lrrrrr}\toprule Algoritmo & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\ \midrule
+Bubble & 24.819 & \textit{NE} & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Merge & 0.008520 & 0.097067 & 0.923209 & 10.066 & \textit{RAM} \\
+Tree & 0.012126 & 0.099191 & 0.990949 & 10.597 & \textit{RAM} \\
+Heap & 0.015628 & 0.180705 & 3.441 & 50.725 & \textit{RAM} \\
+Counting & 0.000524 & 0.004482 & 0.038310 & 0.386623 & \textit{RAM} \\
+\bottomrule\end{tabular}\end{center}
+\subsection{Memoria máxima del proceso (MiB)}
+\begin{center}\small\begin{tabular}{lrrrrr}\toprule Algoritmo & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\ \midrule
+Bubble & 2.48 & \textit{NE} & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Merge & 3.12 & 16.88 & 154.25 & 1527.50 & \textit{RAM} \\
+Tree & 2.88 & 9.75 & 78.50 & 765.12 & \textit{RAM} \\
+Heap & 2.49 & 9.35 & 78.02 & 764.66 & \textit{RAM} \\
+Counting & 2.56 & 9.43 & 78.09 & 764.73 & \textit{RAM} \\
+\bottomrule\end{tabular}\end{center}
+\textbf{Clave:} NE = no ejecutado por costo previsto; TO = proceso interrumpido por límite de tiempo; RAM = tamaño no viable con la memoria disponible. No son tiempos cero ni mediciones estimadas. Las tablas muestran únicamente valores de procesos completados y verificados.
+\subsection{Observaciones} Merge Sort y Counting Sort pudieron ordenarse hasta $10^8$ elementos. El árbol utiliza frecuencias para no crear un nodo por duplicado. El intento inicial de Bubble Sort de $10^5$ agotó 20 s; el reintento completó el ordenamiento en 24.819 s. Para tamaños superiores su costo cuadrático hace inviable el ensayo en el presupuesto disponible.\newpage\section{Gráficas comparativas: C++}
+\begin{center}\includegraphics[width=0.98\linewidth]{Cpp_time.pdf}\par
+\small Figura: tiempo medido, escalas logarítmicas en ambos ejes.\par\vspace{0.4cm}
+\includegraphics[width=0.98\linewidth]{Cpp_mem.pdf}\par
+\small Figura: memoria máxima medida, escalas logarítmicas.\end{center}
+Los puntos corresponden solamente a ejecuciones completas de tamaños solicitados. No se trazan los casos NE, TO ni RAM; las líneas conectan observaciones, no representan mediciones intermedias. Los pilotos de Bubble Sort se presentan en la sección siguiente.
+\newpage\section{Resultados experimentales: Python}
+\subsection{Tiempo de ordenamiento (segundos)}
+\begin{center}\small\begin{tabular}{lrrrrr}\toprule Algoritmo & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\ \midrule
+Bubble & \textit{NE} & \textit{NE} & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Merge & 0.302666 & 3.379 & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Tree & 0.090376 & 0.924905 & 9.613 & \textit{NE} & \textit{RAM} \\
+Heap & 0.493973 & 5.957 & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Counting & 0.018124 & 0.213198 & 2.034 & 23.642 & \textit{RAM} \\
+\bottomrule\end{tabular}\end{center}
+\subsection{Memoria máxima del proceso (MiB)}
+\begin{center}\small\begin{tabular}{lrrrrr}\toprule Algoritmo & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\ \midrule
+Bubble & \textit{NE} & \textit{NE} & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Merge & 95.11 & 108.86 & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Tree & 95.92 & 108.76 & 246.01 & \textit{NE} & \textit{RAM} \\
+Heap & 95.11 & 108.76 & \textit{NE} & \textit{NE} & \textit{RAM} \\
+Counting & 95.11 & 108.75 & 246.01 & 1619.51 & \textit{RAM} \\
+\bottomrule\end{tabular}\end{center}
+\textbf{Clave:} NE = no ejecutado por costo previsto; TO = proceso interrumpido por límite de tiempo; RAM = tamaño no viable con la memoria disponible. No son tiempos cero ni mediciones estimadas. Las tablas muestran únicamente valores de procesos completados y verificados.
+\subsection{Observaciones} Los tiempos de Python incluyen la ejecución interpretada de los ciclos. La memoria inicial del intérprete y la lectura temporal del archivo pueden elevar el máximo RSS incluso antes del algoritmo. Por ese motivo, la tabla no debe interpretarse como una medición aislada del buffer auxiliar. Bubble Sort se midió con tamaños piloto para proyectar su crecimiento.\newpage\section{Gráficas comparativas: Python}
+\begin{center}\includegraphics[width=0.98\linewidth]{Python_time.pdf}\par
+\small Figura: tiempo medido, escalas logarítmicas en ambos ejes.\par\vspace{0.4cm}
+\includegraphics[width=0.98\linewidth]{Python_mem.pdf}\par
+\small Figura: memoria máxima medida, escalas logarítmicas.\end{center}
+Los puntos corresponden solamente a ejecuciones completas de tamaños solicitados. No se trazan los casos NE, TO ni RAM; las líneas conectan observaciones, no representan mediciones intermedias. Los pilotos de Bubble Sort se presentan en la sección siguiente.
+\newpage\section{Proyecciones para casos sin medición}
+Las siguientes cifras son estimaciones matemáticas de tiempo en segundos, \textbf{no resultados de ejecución}. Se utiliza el mayor tamaño medido $n_0$ para cada algoritmo y lenguaje, con tiempo $t_0$:
+\[\widehat{t}(n)=t_0\frac{g(n)}{g(n_0)},\quad g(n)=\begin{cases}n^2&\text{Bubble}\\n\log_2 n&\text{Merge y Heap}\\n&\text{Tree (K fijo)}\\n+K&\text{Counting.}\end{cases}\]
+El modelo de Tree supone una distribución similar y número de claves acotado. No incorpora fallos de página, cambios de caché, memoria insuficiente ni variación del sistema. La proyección de $10^9$ es contrafactual: no implica que el arreglo pueda cargarse en este entorno.
+\subsection{Mediciones piloto de Bubble Sort (s)}
+\begin{center}\begin{tabular}{lrr}\toprule Lenguaje & 2,000 & 4,000 \\ \midrule
+C++ & 0.009923 & 0.034135 \\
+Python & 0.258860 & 1.170 \\
+\bottomrule\end{tabular}\end{center}\subsection{Proyección: C++}\begin{center}\scriptsize \begin{tabular}{lrrrrr}\toprule Algoritmo & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\ \midrule
+Bubble & -- & 2481.91 & 2.482e+05 & 2.482e+07 & 2.482e+09 \\
+Merge & -- & -- & -- & -- & 113.24 \\
+Tree & -- & -- & -- & -- & 105.97 \\
+Heap & -- & -- & -- & -- & 570.65 \\
+Counting & -- & -- & -- & -- & 3.866 \\
+\bottomrule\end{tabular}\end{center}\subsection{Proyección: Python}\begin{center}\scriptsize \begin{tabular}{lrrrrr}\toprule Algoritmo & $10^5$ & $10^6$ & $10^7$ & $10^8$ & $10^9$ \\ \midrule
+Bubble & 731.19 & 73118.84 & 7.312e+06 & 7.312e+08 & 7.312e+10 \\
+Merge & -- & -- & 39.420 & 450.51 & 5068.24 \\
+Tree & -- & -- & -- & 96.134 & 961.34 \\
+Heap & -- & -- & 69.494 & 794.21 & 8934.89 \\
+Counting & -- & -- & -- & -- & 236.40 \\
+\bottomrule\end{tabular}\end{center}\small El guion indica que existe una medición real en la sección correspondiente. La notación científica e+06 significa multiplicar por $10^6$.\normalsize
+\newpage\section{Análisis y conclusiones}
+Para C++{,} con 100{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (0.000524 s). 
+Para C++{,} con 1{,}000{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (0.004482 s). 
+Para C++{,} con 10{,}000{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (0.038310 s). 
+Para C++{,} con 100{,}000{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (0.386623 s). 
+Para Python{,} con 100{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (0.018124 s). 
+Para Python{,} con 1{,}000{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (0.213198 s). 
+Para Python{,} con 10{,}000{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (2.034 s). 
+Para Python{,} con 100{,}000{,}000 elementos{,} Counting obtuvo el menor tiempo entre los casos completados (23.642 s). 
+
+\par Counting Sort aprovecha el dominio de claves limitado; no es una comparación general contra algoritmos que admiten reales arbitrarios. Merge Sort mantiene un costo predecible pero requiere otro arreglo del mismo tamaño. Heap Sort evita dicho buffer aunque sus accesos no secuenciales afectan la localidad de memoria. Tree Sort depende del orden de inserción y la distribución de claves; el conteo de duplicados reduce su estructura a un máximo de 10001 nodos.
+
+Bubble Sort es apropiado para arreglos pequeños o casi ordenados; el comportamiento cuadrático observado en los pilotos y en la prueba de C++ desaconseja usarlo para los tamaños mayores. No debe confundirse la ausencia de un resultado con una medición de tiempo cero.
+
+Para ordenar $10^9$ valores con los programas de esta práctica se requiere un equipo con más de 8 GB disponibles, y para Merge Sort más de 16 GB disponibles, además del sistema operativo y la sobrecarga de carga del archivo. Otra posibilidad es un algoritmo externo por bloques, pero cambiaría la metodología y el consumo de E/S.
+
+\textbf{Limitaciones.} Una sola corrida por caso no caracteriza la dispersión ni permite generalizar a otras máquinas. Para un estudio estadístico se recomienda repetir al menos cinco veces, informar mediana y dispersión y ejecutar secuencialmente en un sistema aislado. El dominio discreto favorece Counting Sort y Tree Sort con multiplicidades. El pico RSS es acumulativo y puede estar dominado por la carga. No se midió $10^9$ en ningún lenguaje; algunos casos fueron omitidos o agotaron el tiempo disponible.
+\section{Referencias}
+Cormen, T. H., Leiserson, C. E., Rivest, R. L. y Stein, C. (2022). \textit{Introduction to Algorithms} (4.ª ed.). MIT Press. Capítulos 2, 6, 8 y 12.
+
+Sedgewick, R. y Wayne, K. (2011). \textit{Algorithms} (4.ª ed.). Addison-Wesley. Capítulos 2 y 3.
+
+Linux man-pages. \textit{proc\_pid\_status(5)}. Definición de VmHWM. \url{https://man7.org/linux/man-pages/man5/proc_pid_status.5.html}
+\newpage\appendix\section{Código fuente en C++}
+Compilación: \texttt{g++ -O3 -std=c++17 sort.cpp -o sort\_cpp}.\par Generación: \texttt{./sort\_cpp generate 100000000}.\par Ejecución: \texttt{./sort\_cpp Merge 100000}.
+\lstinputlisting[language=C++]{sort.cpp}
+\clearpage\section{Código fuente en Python}
+Ejecución: \texttt{python3 sort.py Merge 100000}. Usa el mismo archivo de entrada generado en C++. No requiere paquetes externos para ordenar.
+\lstinputlisting[language=Python,basicstyle=\ttfamily\scriptsize]{sort.py}
+\end{document}
